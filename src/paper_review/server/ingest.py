@@ -22,6 +22,7 @@ from fastapi import HTTPException, UploadFile
 from pydantic import BaseModel
 
 from .. import SERVICE_ROOT
+from .uploads import check_pdf_upload_size
 
 Status = Literal["starting", "running", "done", "error"]
 
@@ -63,11 +64,16 @@ async def start_arxiv_job(body: StartIngestBody) -> dict:
 async def start_pdf_job(file: UploadFile) -> dict:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "must be a .pdf")
+    check_pdf_upload_size(file)
     _TMP_UPLOADS.mkdir(parents=True, exist_ok=True)
     safe_name = Path(file.filename).name
     dest = _TMP_UPLOADS / f"{uuid.uuid4().hex[:8]}_{safe_name}"
-    with dest.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+    try:
+        with dest.open("wb") as f:
+            shutil.copyfileobj(file.file, f)
+    except Exception:
+        dest.unlink(missing_ok=True)
+        raise
     job = IngestJob(job_id=uuid.uuid4().hex[:12], source=str(dest), is_pdf=True)
     _jobs[job.job_id] = job
     asyncio.create_task(_run_ingest(job))

@@ -9,6 +9,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
+import tempfile
+import time
 from pathlib import Path
 
 import httpx
@@ -214,18 +218,47 @@ def pull(service_root: Path, client: httpx.Client | None = None) -> dict:
     finally:
         if client is None:
             c.close()
+    if not isinstance(doc, dict):
+        raise ValueError("remote slot contains an invalid document")
     if doc.get("empty") or not doc.get("md"):
         raise RuntimeError("remote slot is empty — push first")
+    if not isinstance(doc.get("md"), str):
+        raise ValueError("remote slot contains an invalid document")
     slug = doc.get("slug", "")
+    if not isinstance(slug, str) or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9._-]*", slug
+    ):
+        raise ValueError("remote slot contains an invalid paper slug")
     from .library import paper_dir as _find
 
     _d = _find(slug, service_root)
-    wb = (_d / "workbench.md") if _d else (service_root / slug / "workbench.md")
+    if _d is None:
+        raise FileNotFoundError(f"local paper for slot not found: {slug}")
+    wb = _d / "workbench.md"
+    root = service_root.resolve()
+    if not wb.resolve().is_relative_to(root):
+        raise ValueError("local paper path is outside the library")
     if not wb.exists():
         raise FileNotFoundError(f"local paper for slot not found: {wb}")
     local = wb.read_text()
     if local == doc["md"]:
         return {"slug": slug, "rev": doc.get("rev"), "changed": False}
-    wb.with_suffix(".md.bak").write_text(local)  # safety net before overwrite
-    wb.write_text(doc["md"])
+    history = wb.parent / ".history"
+    history.mkdir(exist_ok=True)
+    if not history.resolve().is_relative_to(root):
+        raise ValueError("local history path is outside the library")
+    snapshot = history / f"workbench-remote-{time.time_ns()}.md"
+    shutil.copy2(wb, snapshot)
+    old = sorted(history.glob("workbench-remote-*.md"))[:-5]
+    for item in old:
+        item.unlink(missing_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=".workbench-", suffix=".tmp", dir=wb.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as temp:
+            temp.write(doc["md"])
+            temp.flush()
+            os.fsync(temp.fileno())
+        os.replace(temp_name, wb)
+    finally:
+        Path(temp_name).unlink(missing_ok=True)
     return {"slug": slug, "rev": doc.get("rev"), "changed": True}

@@ -61,10 +61,60 @@ def test_pull_writes_and_backs_up(paper):
     assert out == {"slug": "2600.00001", "rev": 5, "changed": True}
     wb = paper / "2600.00001" / "workbench.md"
     assert wb.read_text() == new_md
-    assert "# body" in (paper / "2600.00001" / "workbench.md.bak").read_text()
+    history = list((paper / "2600.00001" / ".history").glob("workbench-remote-*.md"))
+    assert len(history) == 1 and "# body" in history[0].read_text()
     # second pull: no change
     out2 = R.pull(paper, client=_client(handler))
     assert out2["changed"] is False
+
+
+@pytest.mark.parametrize("slug", ["../outside", "2600/../../outside", "\\\\host\\file"])
+def test_pull_rejects_invalid_remote_slug(paper, slug):
+    def handler(req):
+        return httpx.Response(200, json={"slug": slug, "md": "# overwrite", "rev": 2})
+
+    with pytest.raises(ValueError, match="invalid paper slug"):
+        R.pull(paper, client=_client(handler))
+
+
+def test_pull_rejects_local_paper_symlink_outside_library(paper, tmp_path):
+    external = tmp_path.parent / f"{tmp_path.name}-external"
+    external.mkdir()
+    wb = external / "workbench.md"
+    wb.write_text("# must stay untouched")
+    local = paper / "2600.00001"
+    local.rename(paper / "original-paper")
+    local.symlink_to(external, target_is_directory=True)
+
+    def handler(req):
+        return httpx.Response(
+            200, json={"slug": "2600.00001", "md": "# remote", "rev": 2}
+        )
+
+    with pytest.raises(ValueError, match="outside the library"):
+        R.pull(paper, client=_client(handler))
+    assert wb.read_text() == "# must stay untouched"
+
+
+def test_pull_preserves_multiple_versions_and_writes_atomically(paper):
+    remote = {"md": "# remote 1"}
+
+    def handler(req):
+        return httpx.Response(
+            200,
+            json={"slug": "2600.00001", "md": remote["md"], "rev": 2},
+        )
+
+    R.pull(paper, client=_client(handler))
+    remote["md"] = "# remote 2"
+    R.pull(paper, client=_client(handler))
+    d = paper / "2600.00001"
+    snapshots = sorted((d / ".history").glob("workbench-remote-*.md"))
+    assert [p.read_text() for p in snapshots] == [
+        '---\nslug: 2600.00001\ntitle_en: "T"\n---\n# body\n',
+        "# remote 1",
+    ]
+    assert not list(d.glob(".workbench-*.tmp"))
 
 
 def test_pull_empty_slot(paper):
@@ -157,11 +207,11 @@ def test_push_inlines_report_html_and_local_images(paper):
 
     out = R.push("2600.00001", paper, client=_client(handler))
     html = seen["json"]["report_html"]
-    assert "data:image/png;base64," in html          # local file inlined
+    assert "data:image/png;base64," in html  # local file inlined
     assert 'src="extracted/plot.png"' not in html
     assert 'src="/paper/2600.00001/fig/fig1"' in html  # resolved client-side
-    assert 'src="https://example.com/x.png"' in html   # remote left alone
-    assert 'src="missing.png"' in html                 # unreadable left alone
+    assert 'src="https://example.com/x.png"' in html  # remote left alone
+    assert 'src="missing.png"' in html  # unreadable left alone
     assert out["has_report"] is True
 
 

@@ -7,7 +7,7 @@
 ```
 로컬 detail 📱 버튼 / `paper-review remote push <slug>`   → 슬롯 교체
 모바일에서 섹션 ✏️ 편집·저장 (rev 증가, 충돌 시 409)
-로컬 갤러리 📥 버튼 / `paper-review remote pull`          → workbench.md 갱신(.bak 백업)
+로컬 갤러리 📥 버튼 / `paper-review remote pull`          → workbench.md 갱신(.history 백업)
 ```
 
 ## 배포 (최초 1회, Vercel)
@@ -40,5 +40,8 @@
 - Analyze/Chat/Publish는 로컬 전용(Claude/velog CLI 필요) — 모바일은 읽기·편집만.
 - 저장소는 Vercel Blob의 public(비공개 아님, URL은 사실상 추측 불가) 오브젝트 —
   진짜 민감한 내용은 올리지 말 것.
-- pull은 로컬 workbench.md를 덮어쓰기 전에 `workbench.md.bak`으로 백업한다.
+- PDF 업로드는 최대 100 MB다.
+- pull은 원격 slug가 로컬 라이브러리 안의 기존 항목과 일치하는지 확인하고,
+  덮어쓰기 전 `.history/workbench-remote-*.md`에 최근 버전을 보관한 뒤 원자적으로
+  저장한다.
 - push 후 로컬에서 수정했다면 pull이 그 수정을 되돌릴 수 있음(수동 동기화 원칙).

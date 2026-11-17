@@ -10,6 +10,24 @@ def test_read_only_routes_ok():
         assert client.get(path).status_code == 200, path
 
 
+def test_new_content_dialog_has_keyboard_and_screen_reader_contract():
+    html = client.get("/").text
+    assert 'role="dialog" aria-modal="true"' in html
+    assert 'aria-labelledby="modal-new-title"' in html
+    assert 'role="tablist"' in html and 'role="tabpanel"' in html
+    css = client.get("/static/gallery.css").text
+    assert "max-height: calc(100dvh - 16px)" in css
+    assert "overflow-y: auto" in css
+    js = client.get("/static/gallery.js").text
+    assert "modalReturnFocus.focus()" in js
+    assert "e.key === 'Tab'" in js
+
+
+def test_detail_toolbar_remains_reachable_in_compact_windows():
+    css = client.get("/static/detail.css").text
+    assert ".topbar { overflow-x: auto" in css
+
+
 def test_unknown_paper_404():
     assert client.get("/paper/definitely-not-a-real-slug").status_code == 404
 

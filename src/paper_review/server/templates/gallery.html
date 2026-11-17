@@ -30,7 +30,7 @@
         </span>
         <span class="brand-text">paper-review</span>
       </div>
-      <button class="btn-new" id="btn-new"><span class="plus">+</span> New paper</button>
+      <button class="btn-new" id="btn-new" aria-haspopup="dialog" aria-expanded="false"><span class="plus">+</span> New paper</button>
 
       <nav class="side-nav" id="side-nav">
         <div class="nav-group">
@@ -106,31 +106,31 @@
     </main>
   </div>
 
-  <div class="modal" id="modal-new">
+  <div class="modal" id="modal-new" role="dialog" aria-modal="true" aria-labelledby="modal-new-title" aria-hidden="true">
     <div class="modal-bg" data-close></div>
-    <div class="modal-content">
-      <h2>새 콘텐츠 등록</h2>
+    <div class="modal-content" tabindex="-1">
+      <h2 id="modal-new-title">새 콘텐츠 등록</h2>
       <div class="modal-mode" id="modal-mode">
         <label><input type="radio" name="mode" value="analyze" checked> 즉시 ingest (본문·figures 추출)</label>
         <label><input type="radio" name="mode" value="save"> Reading list 저장만 (PDF 아카이빙)</label>
       </div>
-      <div class="modal-tabs">
-        <button class="modal-tab active" data-tab="arxiv">링크</button>
-        <button class="modal-tab" data-tab="pdf">PDF 업로드</button>
+      <div class="modal-tabs" role="tablist" aria-label="등록 방식">
+        <button class="modal-tab active" data-tab="arxiv" role="tab" aria-selected="true" aria-controls="tab-arxiv">링크</button>
+        <button class="modal-tab" data-tab="pdf" role="tab" aria-selected="false" aria-controls="tab-pdf">PDF 업로드</button>
       </div>
-      <div id="tab-arxiv">
+      <div id="tab-arxiv" role="tabpanel">
         <div class="field">
           <label>링크 붙여넣기 — 논문(arXiv) · 블로그 · 웹 글</label>
           <input type="text" id="arxiv-input" placeholder="https://… 또는 arXiv ID (예: 2410.24164)">
           <div class="hint">종류(논문·블로그·웹글)를 자동 감지합니다. "즉시 ingest"는 본문·figures까지 추출, "Reading list 저장"은 메타만 저장 후 나중에 Analyze. (arXiv·PDF·웹 링크 모두 지원)</div>
         </div>
       </div>
-      <div id="tab-pdf" style="display:none">
+      <div id="tab-pdf" role="tabpanel" style="display:none">
         <div class="field">
           <label>로컬 PDF</label>
           <div class="drop" id="drop"><span id="drop-label">PDF 파일을 끌어다 놓거나 클릭해서 선택</span></div>
           <input type="file" id="pdf-input" accept="application/pdf" style="display:none">
-          <div class="hint">arxiv가 아닌 paper도 OK. Reading list 저장 시 원본 PDF가 아카이빙되어 바로 확인 가능합니다.</div>
+          <div class="hint">arxiv가 아닌 paper도 OK. Reading list 저장 시 원본 PDF가 아카이빙되어 바로 확인 가능합니다. 최대 100 MB.</div>
         </div>
       </div>
       <div class="field">

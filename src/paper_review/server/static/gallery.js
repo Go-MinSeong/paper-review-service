@@ -1112,23 +1112,41 @@
   const tabs = document.querySelectorAll('.modal-tab');
   let activeTab = 'arxiv';
   let busy = false;
+  let modalReturnFocus = null;
 
   let newTagInput = null;
   btnNew.addEventListener('click', () => {
+    modalReturnFocus = document.activeElement;
     newTagInput = makeTagInput(document.getElementById('new-tags-mount'), []);  // fresh, empty
     modal.setAttribute('open', '');
+    modal.setAttribute('aria-hidden', 'false');
+    btnNew.setAttribute('aria-expanded', 'true');
     setTimeout(() => arxivInput.focus(), 100);
   });
   modal.querySelectorAll('[data-close]').forEach(el => {
     el.addEventListener('click', () => { if (!busy) closeModal(); });
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && modal.hasAttribute('open') && !busy) closeModal();
+    if (!modal.hasAttribute('open')) return;
+    if (e.key === 'Escape' && !busy) closeModal();
+    if (e.key === 'Tab') {
+      const focusable = [...modal.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )].filter(el => el.getClientRects().length);
+      if (!focusable.length) { e.preventDefault(); return; }
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+        e.preventDefault(); first.focus();
+      }
+    }
   });
 
   tabs.forEach(t => {
     t.addEventListener('click', () => {
       tabs.forEach(o => o.classList.toggle('active', o === t));
+      tabs.forEach(o => o.setAttribute('aria-selected', String(o === t)));
       activeTab = t.dataset.tab;
       document.getElementById('tab-arxiv').style.display = activeTab === 'arxiv' ? '' : 'none';
       document.getElementById('tab-pdf').style.display = activeTab === 'pdf' ? '' : 'none';
@@ -1323,6 +1341,9 @@
 
   function closeModal() {
     modal.removeAttribute('open');
+    modal.setAttribute('aria-hidden', 'true');
+    btnNew.setAttribute('aria-expanded', 'false');
+    if (modalReturnFocus?.isConnected) modalReturnFocus.focus();
     setTimeout(() => {
       progBox.style.display = 'none';
       progBox.innerHTML = '';

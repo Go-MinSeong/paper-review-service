@@ -19,6 +19,7 @@ from fastapi import HTTPException, UploadFile
 from pydantic import BaseModel
 
 from .. import SERVICE_ROOT
+from .uploads import check_pdf_upload_size
 
 ATOM_NS = "{http://www.w3.org/2005/Atom}"
 
@@ -440,18 +441,29 @@ async def save_pdf_paper(
     """Save an uploaded PDF to the reading list (no ingest). Archives the file."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "must be a .pdf")
+    check_pdf_upload_size(file)
     filename = Path(file.filename).name
     slug = _unique_slug(_slug_from_filename(filename))
     from ..library import new_paper_dir
 
     paper_dir = new_paper_dir(slug)
     paper_dir.mkdir(parents=True, exist_ok=True)
-
-    data = await file.read()
-    if data[:4] != b"%PDF":
-        raise HTTPException(400, "not a valid PDF")
     pdf_dest = paper_dir / "original.pdf"
-    pdf_dest.write_bytes(data)
+    temp_pdf = paper_dir / ".original.pdf.tmp"
+    try:
+        with temp_pdf.open("wb") as output:
+            while chunk := await file.read(1024 * 1024):
+                output.write(chunk)
+        with temp_pdf.open("rb") as uploaded_pdf:
+            signature = uploaded_pdf.read(4)
+        if signature != b"%PDF":
+            raise HTTPException(400, "not a valid PDF")
+        temp_pdf.replace(pdf_dest)
+    except Exception:
+        temp_pdf.unlink(missing_ok=True)
+        if not any(paper_dir.iterdir()):
+            paper_dir.rmdir()
+        raise
 
     # Pull the real title + authors from the PDF; fall back to the filename.
     extracted_title, authors = _extract_pdf_meta(pdf_dest)

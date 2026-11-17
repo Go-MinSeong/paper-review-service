@@ -800,6 +800,11 @@
     .nav[data-open] { display: block; }
   }
   @media (max-width: 880px) {
+    /* Keep every action reachable in compact browser windows. The page shell
+       is fixed-height, so the toolbar scrolls horizontally instead of wrapping. */
+    .topbar { overflow-x: auto; overflow-y: hidden; gap: 8px; padding-inline: 12px;
+              scrollbar-width: thin; }
+    .topbar .spacer { flex: 0 0 8px; }
     /* stack PDF over workbench; the vertical gutter doesn't apply */
     .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: 45vh 1fr; }
     .layout[data-panes="wb"]  { grid-template-columns: minmax(0,1fr); grid-template-rows: 0 1fr; }
