@@ -24,11 +24,16 @@ def test_new_content_dialog_has_keyboard_and_screen_reader_contract():
     assert "modalReturnFocus.focus()" in js
     assert "e.key === 'Tab'" in js
     assert "ArrowLeft" in js and "ArrowRight" in js
+    assert "Vercel Blob에 공개 문서로 저장됩니다" in js
+    assert "기존 슬롯 내용은 사라집니다" in js
 
 
 def test_detail_toolbar_remains_reachable_in_compact_windows():
     css = client.get("/static/detail.css").text
     assert ".topbar { overflow-x: auto" in css
+    assert ".topbar::after" in css
+    assert "html.in-app .layout { height: calc(100vh - 79px)" in css
+    assert "height: calc(100vh - 51px)" in css
 
 
 def test_unknown_paper_404():

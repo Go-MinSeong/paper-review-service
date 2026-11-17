@@ -95,6 +95,6 @@ CLI 가 안에서 (소스 종류에 따라):
 
 ## 참고
 
-- 전체 설계: `~/Projects/paper-review-service/DESIGN.md`, `dev/web-extension-plan.md`
+- 전체 설계: `~/Projects/paper-review-service/DESIGN.md`
 - 다음 스킬: [[paper-review]] / [[blog-review]] / [[article-review]], [[paper-publish]]
 - 엔진: `~/Projects/paper-review-service/src/paper_review/_paper_reader/`

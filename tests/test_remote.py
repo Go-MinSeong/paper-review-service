@@ -96,6 +96,23 @@ def test_pull_rejects_local_paper_symlink_outside_library(paper, tmp_path):
     assert wb.read_text() == "# must stay untouched"
 
 
+def test_pull_rejects_history_symlink_outside_library(paper, tmp_path):
+    external = tmp_path.parent / f"{tmp_path.name}-history"
+    external.mkdir()
+    local = paper / "2600.00001"
+    (local / ".history").symlink_to(external, target_is_directory=True)
+
+    def handler(req):
+        return httpx.Response(
+            200, json={"slug": "2600.00001", "md": "# remote", "rev": 2}
+        )
+
+    with pytest.raises(ValueError, match="history path is outside"):
+        R.pull(paper, client=_client(handler))
+    assert not list(external.iterdir())
+    assert "# body" in (local / "workbench.md").read_text()
+
+
 def test_pull_preserves_multiple_versions_and_writes_atomically(paper):
     remote = {"md": "# remote 1"}
 

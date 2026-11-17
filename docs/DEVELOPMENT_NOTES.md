@@ -32,10 +32,14 @@ change future implementation or review decisions here.
 - An opacity-only closed modal can still expose controls to keyboard navigation.
   Pair visibility state with ARIA state, trap focus, and return focus to the
   opener. Short mobile viewports need a scrollable dialog and reachable actions.
-- The detail page shell has a fixed 49px toolbar offset. Wrapping its toolbar
+- The detail page shell has a fixed 51px toolbar offset (30px controls, 10px
+  vertical padding, and a 1px border). Wrapping its toolbar
   without recalculating the content height overlaps the panes; compact windows
   should keep all actions reachable with horizontal scrolling unless the shell
   is redesigned to measure a variable toolbar height.
+- In the native app, the transparent titlebar adds 28px above the toolbar, for
+  a 79px total offset. Keep the pane height offset in sync or the lower edge is
+  clipped by the fixed-height body.
 
 ### QA notes
 

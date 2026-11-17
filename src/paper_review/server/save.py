@@ -461,8 +461,11 @@ async def save_pdf_paper(
         temp_pdf.replace(pdf_dest)
     except Exception:
         temp_pdf.unlink(missing_ok=True)
-        if not any(paper_dir.iterdir()):
-            paper_dir.rmdir()
+        try:
+            if paper_dir.exists() and not any(paper_dir.iterdir()):
+                paper_dir.rmdir()
+        except OSError:
+            pass
         raise
 
     # Pull the real title + authors from the PDF; fall back to the filename.

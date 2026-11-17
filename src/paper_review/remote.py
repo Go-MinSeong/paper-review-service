@@ -1,8 +1,8 @@
 """Manual sync with the Vercel remote slot (mobile continuation).
 
 One slot: `push(slug)` replaces it with a paper's workbench (+ figures);
-`pull()` writes the slot's markdown back to the local workbench.md (after a
-.bak backup). Config lives OUTSIDE the repo — never commit the token.
+`pull()` writes the slot's markdown back to the local workbench.md after saving
+a history snapshot. Config lives OUTSIDE the repo — never commit the token.
 """
 
 from __future__ import annotations

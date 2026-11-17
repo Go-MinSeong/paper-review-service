@@ -150,7 +150,7 @@ Everything else — registering, analyzing, tagging, reviewing, reporting, publi
 | `remote/` | optional Vercel app for mobile continuation |
 | `skills/` | the review skills (source of truth) |
 
-Per-paper state lives in `papers/<status>/<slug>/` — the folder moves as the status changes, so the filesystem mirrors the gallery: `workbench.md`, `paper.json`, `source.txt`, `report.html`, figures, original PDF — all gitignored. See [`DESIGN.md`](./DESIGN.md) for the rationale and locked decisions.
+Per-paper state lives in `papers/<status>/<slug>/` — the folder moves as the status changes, so the filesystem mirrors the gallery: `workbench.md`, `paper.json`, `source.txt`, `report.html`, figures, original PDF — all gitignored. See [`DESIGN.md`](./DESIGN.md) for the current architecture and [`docs/DEVELOPMENT_NOTES.md`](./docs/DEVELOPMENT_NOTES.md) for durable implementation lessons.
 </details>
 
 ## ❓ FAQ

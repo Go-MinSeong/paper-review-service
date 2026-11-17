@@ -101,6 +101,7 @@
      traffic lights — no separate strip, so there is no seam. */
   :root { --titlebar-h: 28px; }
   html.in-app .topbar { padding-top: calc(10px + var(--titlebar-h)); }
+  html.in-app .layout { height: calc(100vh - 79px); }
 
   .topbar {
     position: sticky; top: 0; z-index: 50;
@@ -226,7 +227,7 @@
        into empty space. minmax(0,1fr) pins the row to the container height. */
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
-    height: calc(100vh - 49px);
+    height: calc(100vh - 51px);
     /* Clip at the shell level: the page (body/html) must never scroll. All
        scrolling happens inside the panes (#wb, .pane.pdf) via overflow:auto. */
     overflow: hidden;
@@ -805,6 +806,10 @@
     .topbar { overflow-x: auto; overflow-y: hidden; gap: 8px; padding-inline: 12px;
               scrollbar-width: thin; }
     .topbar .spacer { flex: 0 0 8px; }
+    .topbar::after { content: ""; position: sticky; right: 0; z-index: 2;
+                     align-self: stretch; flex: 0 0 14px; margin-left: -14px;
+                     pointer-events: none;
+                     background: linear-gradient(90deg, transparent, var(--bg-canvas)); }
     /* stack PDF over workbench; the vertical gutter doesn't apply */
     .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: 45vh 1fr; }
     .layout[data-panes="wb"]  { grid-template-columns: minmax(0,1fr); grid-template-rows: 0 1fr; }
