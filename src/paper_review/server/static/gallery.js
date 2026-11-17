@@ -570,7 +570,7 @@
     const ok = await UIDialog.confirm(
       `${title}\n\nVercel Blob에 공개 문서로 저장됩니다. 민감한 내용은 보내지 마세요.\n` +
       '이 페이퍼로 원격(모바일) 슬롯을 교체하며, 기존 슬롯 내용은 사라집니다.',
-      { title: '모바일로 보내기', okLabel: '공개 슬롯 교체', cancelLabel: '취소' });
+      { title: '모바일로 보내기', okLabel: '공개 슬롯 교체', cancelLabel: '취소', danger: true });
     if (!ok) return;
     b.disabled = true;
     try {

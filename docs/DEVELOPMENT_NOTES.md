@@ -52,6 +52,8 @@ change future implementation or review decisions here.
   that threat needs coverage.
 - The mobile confirmation must name public Blob storage as well as the slot
   replacement. The API token does not make Blob objects private.
+- Destructive confirms should start focus on Cancel. Global Enter handling must
+  respect that focus instead of activating the primary action anyway.
 - Static tests can protect ARIA/focus and responsive CSS contracts, but they do
   not replace a visual check in the running app. Report the distinction.
 - This audit found no reason to add a frontend framework or a new runtime

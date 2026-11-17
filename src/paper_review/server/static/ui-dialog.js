@@ -114,12 +114,14 @@
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); close(cancelResult()); }
         else if (e.key === 'Enter' && (!isPrompt || document.activeElement === input)) {
-          e.preventDefault(); close(confirmResult());
+          e.preventDefault();
+          close(danger && document.activeElement === cancelBtn
+            ? cancelResult() : confirmResult());
         }
       }
       document.addEventListener('keydown', onKey, true);
 
-      setTimeout(() => (input || okBtn).focus(), 60);
+      setTimeout(() => (input || (danger && cancelBtn) || okBtn).focus(), 60);
       if (input) input.select();
     });
   }

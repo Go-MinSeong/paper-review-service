@@ -26,6 +26,9 @@ def test_new_content_dialog_has_keyboard_and_screen_reader_contract():
     assert "ArrowLeft" in js and "ArrowRight" in js
     assert "Vercel Blob에 공개 문서로 저장됩니다" in js
     assert "기존 슬롯 내용은 사라집니다" in js
+    dialog = client.get("/static/ui-dialog.js").text
+    assert "danger && cancelBtn" in dialog
+    assert "document.activeElement === cancelBtn" in dialog
 
 
 def test_detail_toolbar_remains_reachable_in_compact_windows():
