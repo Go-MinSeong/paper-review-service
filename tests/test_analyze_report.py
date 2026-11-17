@@ -21,10 +21,10 @@ done.
 """
 
 
-def _paper(tmp_path: Path, wb: str) -> Path:
+def _paper(tmp_path: Path, wb: str, content_type="paper") -> Path:
     d = tmp_path / "2601.00001"
     d.mkdir()
-    (d / "workbench.md").write_text(wb)
+    (d / "workbench.md").write_text(f"---\ncontent_type: {content_type}\n---\n\n{wb}")
     return d
 
 
@@ -52,7 +52,9 @@ def test_report_runs_after_sections(tmp_path, monkeypatch):
     monkeypatch.setattr(A, "generate_report", fake_report)
     monkeypatch.setattr(A, "_needs_prelude", lambda t: False)
 
-    async def fake_section(paper_dir, heading, line_range, model, timeout, job, cont=True):
+    async def fake_section(
+        paper_dir, heading, line_range, model, timeout, job, cont=True
+    ):
         return True
 
     monkeypatch.setattr(A, "_analyze_one_section", fake_section)
@@ -143,3 +145,92 @@ def test_start_report_returns_immediately_with_progress(tmp_path, monkeypatch):
 
 def test_idle_status_has_phase():
     assert A.get_status("never-analyzed")["phase"] == "sections"
+
+
+@pytest.mark.parametrize(
+    "content_type,label", [("blog", "blog section"), ("article", "web article section")]
+)
+def test_section_prompt_uses_document_type(tmp_path, content_type, label):
+    d = _paper(tmp_path, WB_ALL_DONE, content_type)
+    prompt = A._build_section_prompt("1 Intro", "1-9", d)
+    assert f"Explain {label} '1 Intro'" in prompt
+    assert "do not assume academic paper conventions" in prompt
+
+
+def test_paper_section_prompt_keeps_existing_wording(tmp_path):
+    d = _paper(tmp_path, WB_ALL_DONE)
+    prompt = A._build_section_prompt("1 Intro", "1-9", d)
+    assert "Explain paper section '1 Intro'" in prompt
+    assert "Follow the source's order" in prompt
+
+
+@pytest.mark.parametrize(
+    "content_type,expected",
+    [("blog", "not a scholarly paper"), ("article", "web article")],
+)
+def test_web_report_prompt_sets_non_academic_contract(
+    tmp_path, monkeypatch, content_type, expected
+):
+    d = _paper(tmp_path, WB_ALL_DONE, content_type)
+    captured = {}
+
+    async def fake_stream(cmd, paper_dir, job, timeout):
+        captured["prompt"] = cmd[2]
+        return "stopped for prompt inspection", 1, "", None
+
+    monkeypatch.setattr(A, "_stream_claude", fake_stream)
+    asyncio.run(A.generate_report(d, model=None))
+    prompt = captured["prompt"]
+    assert f"CONTENT TYPE: {content_type}" in prompt
+    assert expected in prompt
+    assert "근거와 반론" in prompt
+    assert "never invent academic sections" in prompt
+
+
+@pytest.mark.parametrize(
+    "content_type,label", [("blog", "blog post"), ("article", "web article")]
+)
+def test_prelude_prompt_uses_source_specific_claims(
+    tmp_path, monkeypatch, content_type, label
+):
+    d = _paper(tmp_path, WB_ALL_DONE, content_type)
+    captured = {}
+
+    class _Stream:
+        async def readline(self):
+            return b""
+
+    class _Proc:
+        stdout = _Stream()
+        stderr = None
+        returncode = 0
+
+        async def wait(self):
+            return 0
+
+    async def fake_create_subprocess_exec(*cmd, **kwargs):
+        captured["prompt"] = cmd[2]
+        return _Proc()
+
+    monkeypatch.setattr(
+        A.asyncio, "create_subprocess_exec", fake_create_subprocess_exec
+    )
+    job = A.AnalysisJob(job_id="prompt", slug=d.name)
+    asyncio.run(A._generate_prelude(d, None, 10, job))
+    assert f"for this {label}" in captured["prompt"]
+    assert "do not imply peer review" in captured["prompt"]
+
+
+def test_paper_report_prompt_keeps_paper_structure(tmp_path, monkeypatch):
+    d = _paper(tmp_path, WB_ALL_DONE)
+    captured = {}
+
+    async def fake_stream(cmd, paper_dir, job, timeout):
+        captured["prompt"] = cmd[2]
+        return "stopped for prompt inspection", 1, "", None
+
+    monkeypatch.setattr(A, "_stream_claude", fake_stream)
+    asyncio.run(A.generate_report(d, model=None))
+    assert "CONTENT TYPE: paper" in captured["prompt"]
+    assert "00 TL;DR → 01 개념 → 02 배경 → 03 방법론" in captured["prompt"]
+    assert "2025–2026 preferred" in captured["prompt"]

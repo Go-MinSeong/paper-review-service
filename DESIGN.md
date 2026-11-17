@@ -56,10 +56,12 @@ the matching `*-review` skill supplies the content-specific rubric, and
 `paper-publish` converts the workbench to a draft. The shared review engine is
 in `src/paper_review/_paper_reader/references/review-engine.md`.
 
-The frontmatter `content_type` chooses the review skill. Missing values on older
-items are treated as `paper`. When classification is uncertain, prefer an
-explicit override; do not silently send a technical post through the academic
-paper rubric.
+The frontmatter `content_type` chooses the review skill and the Analyze prompts
+for section explanations, the prelude, and final reports. Missing or unsupported
+values are treated as `paper` for compatibility. Blog/article prompts follow the
+source's claims, examples, and evidence; they do not invent academic sections,
+experiments, or citations. When classification is uncertain, prefer an explicit
+override; do not silently send a technical post through the academic paper rubric.
 
 ## Local app and network boundary
 

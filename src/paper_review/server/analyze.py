@@ -50,6 +50,22 @@ class AnalysisJob:
 _jobs: dict[str, AnalysisJob] = {}
 
 
+def _content_type(paper_dir: Path) -> str:
+    """Read the document type from workbench frontmatter; legacy folders are papers."""
+    try:
+        text = (paper_dir / "workbench.md").read_text(encoding="utf-8")
+    except OSError:
+        return "paper"
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 4)
+        if end > 0:
+            for line in text[4:end].splitlines():
+                if line.startswith("content_type:"):
+                    value = line.split(":", 1)[1].strip().strip("'\"").lower()
+                    return value if value in {"paper", "blog", "article"} else "paper"
+    return "paper"
+
+
 class AnalyzeBody(BaseModel):
     model: str | None = None
     max_sections: int | None = None
@@ -553,10 +569,38 @@ async def generate_report(
     """On-demand: build the structured single-file report (report.html) from the
     finished review — the '최종 정리' step of the team review guide."""
     slug = paper_dir.name
+    content_type = _content_type(paper_dir)
+    source_label = {"paper": "paper", "blog": "blog post", "article": "web article"}[
+        content_type
+    ]
+    type_guidance = (
+        "This is a scholarly paper. Preserve the paper-specific section structure, "
+        "evidence rules, and follow-up research instructions below."
+        if content_type == "paper"
+        else f"""This is a {source_label}, not a scholarly paper. Treat the source itself
+as the primary evidence. Structure the report around its actual thesis, claims,
+examples, technical explanations, and cited evidence. Discuss experiments,
+methods, datasets, limitations, or follow-up papers only if relevant and present;
+never invent academic sections, metrics, venue details, or citations. Assess the
+strength and gaps of the author's evidence, separate author statements from your
+own inference, and identify practical implications where supported. Keep the
+template's seven navigation anchors, but use these headings:
+00 요약 → 01 핵심 주장 → 02 맥락과 근거 → 03 기술·사례 분석 →
+04 근거와 반론 → 05 한계와 검토 → 06 적용 및 후속 질문. The paper-only instructions below
+apply only where they fit the source and must not turn this {source_label} into
+an academic paper review."""
+    )
+    report_sections = (
+        "00 TL;DR → 01 개념 → 02 배경 → 03 방법론 → 04 실험 → 05 한계 → 06 후속 연구"
+        if content_type == "paper"
+        else "00 요약 → 01 핵심 주장 → 02 맥락과 근거 → 03 기술·사례 분석 → 04 근거와 반론 → 05 한계와 검토 → 06 적용 및 후속 질문"
+    )
     req_file = paper_dir / "report-requests.md"
     applied_requests = req_file.read_text(encoding="utf-8") if req_file.exists() else ""
-    prompt = f"""Create the FINAL structured review report for this paper as a single
+    prompt = f"""Create the FINAL structured review report for this {source_label} as a single
 self-contained HTML file at report.html (in the current directory).
+
+CONTENT TYPE: {content_type}. {type_guidance}
 
 Materials (read in this order):
 1. {_REPORT_TEMPLATE} — the HTML template. Copy its <style> and component
@@ -572,11 +616,10 @@ Materials (read in this order):
    the reviewer's own notes (내 정리), Q&A, Reader's Notes. WEAVE those
    insights into the matching sections — the report must reflect the review
    conversation, not just re-summarize the paper.{_requests_hint(paper_dir)}
-3. {slug}_source.txt — the paper itself, for numbers/details the workbench
-   lacks (hyperparameters, exact metrics, dataset sizes).
+3. {slug}_source.txt — the original {source_label}, for details the workbench lacks.
 
 Structure (exactly these sections, sticky-nav anchored):
-00 TL;DR → 01 개념 → 02 배경 → 03 방법론 → 04 실험 → 05 한계 → 06 후속 연구
+{report_sections}
 
 Content rules:
 - Korean prose; technical terms stay English (KV cache, draft model, …).
@@ -628,7 +671,7 @@ until every section is filled: an unfinished file is discarded.
 
 THEN write a second file report.md: the same report as VELOG-COMPATIBLE
 markdown (it gets published as a standalone summary post later):
-- Same section order (00 TL;DR … 06 후속 연구) as `##` headings; NO frontmatter,
+- Same section order ({report_sections}) as `##` headings; NO frontmatter,
   NO <style>/<script>, NO html layout divs.
 - Degrade visual components: hero numbers → a `**핵심 수치**` bullet list;
   timeline → bullets "**연도** — 제목: 설명"; result-bar/stat-box → markdown
@@ -641,7 +684,7 @@ markdown (it gets published as a standalone summary post later):
 Then reply EXACTLY '✓ report done'."""
 
     system_ctx = (
-        f"You are inside {paper_dir}, a paper-review workspace. Build the final "
+        f"You are inside {paper_dir}, a {source_label}-review workspace. Build the final "
         "review report. Use Read/WebSearch to gather, then Write report.html "
         "and report.md. Output minimal chat."
     )
@@ -847,12 +890,25 @@ async def _stream_claude(
 
 def _build_section_prompt(heading: str, line_range: str, paper_dir: Path) -> str:
     slug = paper_dir.name
+    content_type = _content_type(paper_dir)
+    section_kind = {
+        "paper": "paper section",
+        "blog": "blog section",
+        "article": "web article section",
+    }[content_type]
     range_hint = (
         f"It corresponds to lines {line_range} of {slug}_source.txt."
         if line_range
         else ""
     )
-    return f"""Explain paper section {heading!r} in Korean INLINE (no subagent dispatch).
+    return f"""Explain {section_kind} {heading!r} in Korean INLINE (no subagent dispatch).
+
+CONTENT TYPE: {content_type}. Preserve what this section actually contains. For
+blog/article content, explain the author's argument, examples, technical details,
+and evidence quality; do not assume academic paper conventions or add unstated
+methods, experiments, results, or limitations. Keep source claims distinct from
+reviewer inference. The academic method/experiment guidance below applies only
+when the source has those elements.
 
 {range_hint}
 
@@ -921,29 +977,67 @@ async def _generate_prelude(
 ) -> None:
     """One-shot generation of TL;DR + contributions + prereqs."""
     slug = paper_dir.name
-    prompt = f"""Generate the workbench prelude (TL;DR, 핵심 contribution, 사전지식 카드) for this paper.
+    content_type = _content_type(paper_dir)
+    prelude_label = (
+        "paper"
+        if content_type == "paper"
+        else ("blog post" if content_type == "blog" else "web article")
+    )
+    prelude_guidance = (
+        "Describe the paper's contributions and headline results as specified below."
+        if content_type == "paper"
+        else f"""For this {prelude_label}, summarize the author's purpose and central
+claims in TL;DR. In 핵심 contribution, list three concrete ideas, explanations,
+or useful takeaways actually present in the source; do not imply peer review,
+novel research contributions, or experimental results without evidence. In
+사전지식 카드, explain concepts needed to follow the source, not paper-specific
+academic prerequisites."""
+    )
+    source_reading = (
+        f"Read {slug}_source.txt lines 1-200 to understand the paper's abstract,\n"
+        "   introduction, and stated contributions. Read more if needed but stay efficient."
+        if content_type == "paper"
+        else f"Read {slug}_source.txt lines 1-200 to understand the author's purpose,\n"
+        "   central claims, examples, and evidence. Read more if needed but stay efficient."
+    )
+    tldr_description = (
+        "describing what the paper does, what's novel, and headline results. Keep"
+        if content_type == "paper"
+        else "describing the author's purpose, main claims, and useful takeaways. Keep"
+    )
+    concept_examples = (
+        "Pick external concepts a reader needs to know BEFORE reading this paper (e.g.,\n"
+        "   for SAM 3: DETR, promptable segmentation, SAM 2, presence head, multimodal\n"
+        "   LLM, etc.). NOT internal concepts the paper defines."
+        if content_type == "paper"
+        else "Pick concepts a reader needs to understand this source. Avoid concepts\n"
+        "   that the source itself already explains."
+    )
+    takeaway_instruction = (
+        "Each one sentence. Be specific (mention dataset names, numbers, mechanisms)."
+        if content_type == "paper"
+        else "Each one sentence. List source-grounded ideas, explanations, or useful takeaways."
+    )
+    prompt = f"""Generate the workbench prelude (TL;DR, 핵심 contribution, 사전지식 카드) for this {prelude_label}.
+
+CONTENT TYPE: {content_type}. {prelude_guidance}
 
 Steps:
-1. Read {slug}_source.txt lines 1-200 to understand the paper's abstract,
-   introduction, and stated contributions. Read more if needed but stay efficient.
+1. {source_reading}
 2. Edit workbench.md to fill three sections:
 
    ## TL;DR
    Replace the placeholder line (_아직 비어있음..._) with 3-5 Korean sentences
-   describing what the paper does, what's novel, and headline results. Keep
-   technical terms in English where the field standard is English.
+   {tldr_description} technical terms in English where the field standard is English.
 
    ## 핵심 contribution
    Replace `1. \\n2. \\n3. ` with 3 concrete contribution bullets in Korean.
-   Each one sentence. Be specific (mention dataset names, numbers, mechanisms).
+   {takeaway_instruction}
    Also remove the placeholder italics line above the numbered list.
 
    ## 사전지식 카드
    Replace `_(ingest는 사전지식 카드를 미리 만들지 않음...)_` with 5-10 bullet
-   items. Each item: `- **<term>** — <1-2 line Korean explanation>`. Pick
-   external concepts a reader needs to know BEFORE reading this paper (e.g.,
-   for SAM 3: DETR, promptable segmentation, SAM 2, presence head, multimodal
-   LLM, etc.). NOT internal concepts the paper defines.
+   items. Each item: `- **<term>** — <1-2 line Korean explanation>`. {concept_examples}
 
 3. Don't touch ## 섹션별 리뷰, ## Q&A, ## Wrap-up — leave those for the section
    loop.
@@ -951,7 +1045,7 @@ Steps:
 4. Reply EXACTLY: '✓ prelude done'."""
 
     system_ctx = (
-        f"You are inside {paper_dir}, paper-review workspace. "
+        f"You are inside {paper_dir}, {prelude_label}-review workspace. "
         "Generate prelude only — TL;DR, contributions, prereqs. "
         "Use Edit tool on workbench.md. Output minimal chat."
     )

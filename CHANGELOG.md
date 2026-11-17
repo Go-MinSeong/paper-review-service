@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.32.0
+
+### Fixed
+- **Analyze가 blog/article을 논문처럼 해설하지 않는다.** 섹션 해설, TL;DR·핵심
+  내용·사전지식 프리루드, HTML/Markdown 리포트가 `content_type`에 맞춰 원문의 주장,
+  사례와 근거를 중심으로 작성된다. paper 전용 실험·후속 연구 기준은 논문 리뷰에
+  유지된다.
+
 ## 2.31.0
 
 ### Added

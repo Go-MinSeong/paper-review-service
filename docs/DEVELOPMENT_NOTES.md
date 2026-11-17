@@ -58,3 +58,14 @@ change future implementation or review decisions here.
   not replace a visual check in the running app. Report the distinction.
 - This audit found no reason to add a frontend framework or a new runtime
   dependency for the scoped UI work.
+
+### AI prompt audit follow-up
+
+- Separate skill dispatch in chat does not guarantee type-aware analysis:
+  Analyze has its own prompt builders for section explanations, the initial
+  prelude, and the final HTML/Markdown report. Audit each path independently
+  whenever adding a content type.
+- Preserve the paper prompt contract while adding explicit blog/article guidance.
+  For web sources, summarize the author's actual claims, examples, and evidence;
+  do not manufacture peer review, datasets, experimental results, or academic
+  follow-up citations. Test prompt contracts per type, including paper regression.
