@@ -42,6 +42,12 @@ change future implementation or review decisions here.
 - Cover remote path traversal, symlink escape, repeated backup, and atomic-write
   behavior with temporary-directory tests.
 - Check both PDF upload routes at the size boundary and above it.
+- FastAPI parses/spools multipart uploads before route code can inspect
+  `UploadFile` size. The 100 MB check protects the library and in-memory copy,
+  not the request parser's temporary spool; add a request-level limit only if
+  that threat needs coverage.
+- The mobile confirmation must name public Blob storage as well as the slot
+  replacement. The API token does not make Blob objects private.
 - Static tests can protect ARIA/focus and responsive CSS contracts, but they do
   not replace a visual check in the running app. Report the distinction.
 - This audit found no reason to add a frontend framework or a new runtime

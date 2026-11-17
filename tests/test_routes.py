@@ -15,12 +15,15 @@ def test_new_content_dialog_has_keyboard_and_screen_reader_contract():
     assert 'role="dialog" aria-modal="true"' in html
     assert 'aria-labelledby="modal-new-title"' in html
     assert 'role="tablist"' in html and 'role="tabpanel"' in html
+    assert 'aria-labelledby="tab-arxiv-control"' in html
+    assert 'role="note"' in html and "Vercel Blob의 공개 객체" in html
     css = client.get("/static/gallery.css").text
     assert "max-height: calc(100dvh - 16px)" in css
     assert "overflow-y: auto" in css
     js = client.get("/static/gallery.js").text
     assert "modalReturnFocus.focus()" in js
     assert "e.key === 'Tab'" in js
+    assert "ArrowLeft" in js and "ArrowRight" in js
 
 
 def test_detail_toolbar_remains_reachable_in_compact_windows():

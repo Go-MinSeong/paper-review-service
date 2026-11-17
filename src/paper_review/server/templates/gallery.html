@@ -115,17 +115,17 @@
         <label><input type="radio" name="mode" value="save"> Reading list 저장만 (PDF 아카이빙)</label>
       </div>
       <div class="modal-tabs" role="tablist" aria-label="등록 방식">
-        <button class="modal-tab active" data-tab="arxiv" role="tab" aria-selected="true" aria-controls="tab-arxiv">링크</button>
-        <button class="modal-tab" data-tab="pdf" role="tab" aria-selected="false" aria-controls="tab-pdf">PDF 업로드</button>
+        <button class="modal-tab active" id="tab-arxiv-control" data-tab="arxiv" role="tab" tabindex="0" aria-selected="true" aria-controls="tab-arxiv">링크</button>
+        <button class="modal-tab" id="tab-pdf-control" data-tab="pdf" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-pdf">PDF 업로드</button>
       </div>
-      <div id="tab-arxiv" role="tabpanel">
+      <div id="tab-arxiv" role="tabpanel" aria-labelledby="tab-arxiv-control">
         <div class="field">
           <label>링크 붙여넣기 — 논문(arXiv) · 블로그 · 웹 글</label>
           <input type="text" id="arxiv-input" placeholder="https://… 또는 arXiv ID (예: 2410.24164)">
           <div class="hint">종류(논문·블로그·웹글)를 자동 감지합니다. "즉시 ingest"는 본문·figures까지 추출, "Reading list 저장"은 메타만 저장 후 나중에 Analyze. (arXiv·PDF·웹 링크 모두 지원)</div>
         </div>
       </div>
-      <div id="tab-pdf" role="tabpanel" style="display:none">
+      <div id="tab-pdf" role="tabpanel" aria-labelledby="tab-pdf-control" style="display:none">
         <div class="field">
           <label>로컬 PDF</label>
           <div class="drop" id="drop"><span id="drop-label">PDF 파일을 끌어다 놓거나 클릭해서 선택</span></div>
@@ -220,6 +220,10 @@
         <div class="hint">
           토큰은 <code>~/.config/paper-review/remote.json</code> 에만 저장되고(600),
           이 화면으로 다시 표시되지 않습니다. 페이퍼를 보내는 것은 목록 카드의 📱 버튼입니다.
+        </div>
+        <div class="hint rm-warning" role="note">
+          모바일 문서는 Vercel Blob의 공개 객체로 저장됩니다. 토큰은 API 접근을 제한하지만
+          문서 자체를 비공개로 만들지는 않습니다. 민감한 내용은 올리지 마세요.
         </div>
       </div>
       <div class="settings-pane" id="spane-tags" hidden>

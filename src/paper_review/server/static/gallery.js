@@ -565,9 +565,12 @@
     e.preventDefault();
     e.stopPropagation();
     const slug = b.dataset.remote;
+    const paper = papers.find(p => p.slug === slug);
+    const title = paper?.title_ko || paper?.title_en || slug;
     const ok = await UIDialog.confirm(
-      '이 페이퍼로 원격(모바일) 슬롯을 교체할까요?\n기존 슬롯 내용은 사라집니다.',
-      { okLabel: '보내기', cancelLabel: '취소' });
+      `${title}\n\nVercel Blob에 공개 문서로 저장됩니다. 민감한 내용은 보내지 마세요.\n` +
+      '이 페이퍼로 원격(모바일) 슬롯을 교체하며, 기존 슬롯 내용은 사라집니다.',
+      { title: '모바일로 보내기', okLabel: '공개 슬롯 교체', cancelLabel: '취소' });
     if (!ok) return;
     b.disabled = true;
     try {
@@ -837,7 +840,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail || ('HTTP ' + r.status));
       if (j.changed) {
-        await UIDialog.alert(`${j.slug} 워크벤치를 원격(rev ${j.rev}) 내용으로 갱신했습니다.\n이전 내용은 workbench.md.bak에 백업.`, { title: '📥 동기화 완료' });
+        await UIDialog.alert(`${j.slug} 워크벤치를 원격(rev ${j.rev}) 내용으로 갱신했습니다.\n이전 내용은 .history/에 보관했습니다.`, { title: '📥 동기화 완료' });
         location.reload();
       } else {
         UIDialog.alert(`${j.slug} — 이미 최신입니다 (rev ${j.rev}).`, { title: '📥' });
@@ -1147,9 +1150,19 @@
     t.addEventListener('click', () => {
       tabs.forEach(o => o.classList.toggle('active', o === t));
       tabs.forEach(o => o.setAttribute('aria-selected', String(o === t)));
+      tabs.forEach(o => o.setAttribute('tabindex', o === t ? '0' : '-1'));
       activeTab = t.dataset.tab;
       document.getElementById('tab-arxiv').style.display = activeTab === 'arxiv' ? '' : 'none';
       document.getElementById('tab-pdf').style.display = activeTab === 'pdf' ? '' : 'none';
+    });
+    t.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const index = Array.from(tabs).indexOf(t);
+      const offset = e.key === 'ArrowRight' ? 1 : tabs.length - 1;
+      const next = tabs[(index + offset) % tabs.length];
+      next.focus();
+      next.click();
     });
   });
 
