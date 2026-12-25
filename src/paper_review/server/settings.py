@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from fastapi import HTTPException, UploadFile
 
@@ -205,19 +206,24 @@ async def save_illustration(file: UploadFile, name: str = "") -> str:
     stem = re.sub(r"[^A-Za-z0-9_-]+", "-", raw).strip("-") or "img"
     folder = _personal_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    contents = await file.read()
-    n = 2
-    dest = folder / f"{stem}{ext}"
-    while True:
-        if not (CHARS_DIR / dest.name).exists():
-            try:
-                with dest.open("xb") as out:
-                    out.write(contents)
-                return dest.name
-            except FileExistsError:
-                pass
-        dest = folder / f"{stem}-{n}{ext}"
-        n += 1
+    if folder.is_symlink():
+        raise HTTPException(400, "invalid illustration folder")
+    with NamedTemporaryFile(dir=folder, prefix=".upload-") as tmp:
+        while chunk := await file.read(1024 * 1024):
+            tmp.write(chunk)
+        tmp.flush()
+        n = 2
+        dest = folder / f"{stem}{ext}"
+        while True:
+            if not (CHARS_DIR / dest.name).exists():
+                try:
+                    # Publish atomically without replacing a concurrent upload.
+                    os.link(tmp.name, dest)
+                    return dest.name
+                except FileExistsError:
+                    pass
+            dest = folder / f"{stem}-{n}{ext}"
+            n += 1
 
 
 def trash_illustration(name: str) -> None:
