@@ -6,6 +6,7 @@
   let data = null;
   let loadError = '';
   let timer = null;
+  let requestId = 0;
   const saving = new Set();
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
@@ -25,11 +26,18 @@
 
   async function load() {
     clearTimeout(timer);
+    const id = ++requestId;
+    let next = data, error = '';
     try {
-      data = await api('/recommend.json', 'GET');
-      loadError = '';
-    } catch (e) { loadError = e.message; }
-    render();
+      next = await api('/recommend.json', 'GET');
+    } catch (e) { error = e.message; }
+    if (id !== requestId) return;
+    // Keep focus and text selections intact when polling an unchanged list.
+    if (error !== loadError || JSON.stringify(next) !== JSON.stringify(data)) {
+      data = next;
+      loadError = error;
+      render();
+    }
     if (data?.running) timer = setTimeout(load, 3000);
   }
 
@@ -114,12 +122,13 @@
     const { add, dismiss, undo } = b.dataset;
     if (b.id === 'rec-run') {
       b.disabled = true;
-      act(() => api('/recommend/run', 'POST'));
+      act(() => api('/recommend/run', 'POST')).finally(() => { b.disabled = !!data?.running; });
     } else if (add) {
       saving.add(add);
       render();
       act(async () => {
-        try { await api('/papers/save', 'POST', { source: add }); } finally { saving.delete(add); }
+        try { await api('/papers/save', 'POST', { source: add }); }
+        finally { saving.delete(add); render(); }
         window.dispatchEvent(new Event('focus'));   // gallery.js re-reads the library
       });
     } else if (dismiss || undo) {
@@ -127,17 +136,29 @@
     }
   });
   box.addEventListener('change', e => {
-    if (e.target.id === 'rec-auto') act(() => api('/recommend/schedule', 'PUT', { on: e.target.checked }));
+    if (e.target.id !== 'rec-auto') return;
+    const toggle = e.target;
+    toggle.disabled = true;
+    act(() => api('/recommend/schedule', 'PUT', { on: toggle.checked })).finally(() => {
+      toggle.checked = !!data?.scheduled;
+      toggle.disabled = false;
+    });
   });
 
   function show(on) {
     content.classList.toggle('show-recommend', on);
     nav.classList.toggle('active', on);
     if (on) {
+      nav.setAttribute('aria-current', 'page');
+      const sidebar = document.getElementById('sidebar');
+      if (sidebar.hasAttribute('data-open')) {
+        sidebar.removeAttribute('data-open');
+        document.getElementById('sidebar-toggle').focus({ preventScroll: true });
+      }
       document.querySelectorAll('.side-nav [data-filter]').forEach(b => b.classList.remove('active'));
       content.scrollTop = 0;
       load();
-    }
+    } else nav.removeAttribute('aria-current');
   }
   nav.addEventListener('click', () => show(true));
   // any library filter or tag goes back to the library
@@ -146,5 +167,8 @@
     if (item && item !== nav) show(false);
   }, true);
   window.addEventListener('focus', () => { if (!saving.size) load(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !saving.size) load();
+  });
   load();
 })();
