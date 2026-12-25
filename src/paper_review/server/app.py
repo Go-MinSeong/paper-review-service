@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from html import escape as _escape
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -318,6 +318,80 @@ def _read_frontmatter(workbench_md: Path) -> dict:
         k, _, v = line.partition(":")
         out[k.strip()] = v.strip().strip('"')
     return out
+
+
+# ── Recommendations ────────────────────────────────────────────────────
+def _this_mac_only(request: Request) -> None:
+    """Reasons quote the user's work notes. `serve --host 0.0.0.0` opens the
+    library to the LAN, and a DNS-rebinding page can reach any local port;
+    neither may read these."""
+    client = request.client.host if request.client else ""
+    host = request.url.hostname or ""
+    if client not in ("127.0.0.1", "::1", "testclient") or host not in (
+        "127.0.0.1",
+        "localhost",
+        "paper-review.local",
+        "testserver",
+    ):
+        raise HTTPException(403, "local access only")
+
+
+_LOCAL = [Depends(_this_mac_only)]
+
+
+class DismissBody(BaseModel):
+    dismissed: bool
+
+
+class ScheduleBody(BaseModel):
+    on: bool
+
+
+@app.get("/recommend.json", dependencies=_LOCAL)
+def recommend_list() -> dict:
+    from .. import recommend
+
+    return recommend.view()
+
+
+@app.post("/recommend/run", dependencies=_LOCAL)
+def recommend_run() -> dict:
+    """Start a run in the background; the screen polls /recommend.json."""
+    import threading
+
+    from .. import recommend
+
+    if recommend.is_running():
+        raise HTTPException(409, "already running")
+
+    def work() -> None:
+        try:
+            recommend.run()
+        except Exception as e:  # stored in last_run for the screen
+            print(f"paper-review: recommend failed: {e}")
+
+    threading.Thread(target=work, name="pr-recommend", daemon=True).start()
+    return {"started": True}
+
+
+@app.put("/recommend/schedule", dependencies=_LOCAL)
+def recommend_schedule(body: ScheduleBody) -> dict:
+    from .. import recommend
+
+    try:
+        recommend.set_schedule(body.on)
+    except recommend.RecommendError as e:
+        raise HTTPException(500, str(e))
+    return {"scheduled": body.on}
+
+
+@app.patch("/recommend/{arxiv_id}", dependencies=_LOCAL)
+def recommend_dismiss(arxiv_id: str, body: DismissBody) -> dict:
+    from .. import recommend
+
+    if not recommend.set_dismissed(arxiv_id, body.dismissed):
+        raise HTTPException(404, "unknown recommendation")
+    return {"ok": True}
 
 
 @app.get("/", response_class=HTMLResponse)

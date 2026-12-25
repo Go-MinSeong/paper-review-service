@@ -54,6 +54,12 @@
             <span class="nav-ic">▢</span><span class="nav-name">Archived</span><span class="nav-n" data-count="archived">0</span>
           </button>
         </div>
+        <div class="nav-group">
+          <div class="nav-group-label">추천</div>
+          <button class="nav-item" id="nav-recommend">
+            <span class="nav-ic">✦</span><span class="nav-name">추천 논문</span><span class="nav-n" id="recommend-n">0</span>
+          </button>
+        </div>
         <div class="nav-group" id="nav-tags-group">
           <div class="nav-group-label">Tags <span class="clear-tags" id="clear-tags" style="display:none">초기화</span></div>
           <div id="nav-tags"></div>
@@ -103,6 +109,7 @@
       </div>
       <section class="dashboard" id="dashboard" hidden></section>
       <div id="grid" class="grid"></div>
+      <section class="recommend" id="recommend" aria-live="polite"></section>
     </main>
   </div>
 
@@ -258,5 +265,6 @@
 <script id="papers-data" type="application/json">__PAPERS_JSON__</script>
 <script src="/static/ui-dialog.js" defer></script>
 <script src="/static/gallery.js" defer></script>
+<script src="/static/recommend.js" defer></script>
 </body>
 </html>

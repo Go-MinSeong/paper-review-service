@@ -317,6 +317,35 @@ def remote_pull() -> None:
         )
 
 
+@main.command()
+@click.option(
+    "--schedule",
+    type=click.Choice(["on", "off"]),
+    help="Turn the Monday morning run on or off instead of running now.",
+)
+def recommend(schedule: str | None) -> None:
+    """Recommend trending papers that fit the current work."""
+    from . import recommend as rec
+    from .app import _augment_path
+
+    _augment_path()  # launchd starts with a minimal PATH, like Finder does
+    try:
+        if schedule:
+            rec.set_schedule(schedule == "on")
+            click.echo(f"schedule: {schedule}")
+            return
+        picks = rec.run()
+    except rec.RecommendError as e:
+        raise click.ClickException(str(e))
+    if picks is None:
+        click.echo("already running")
+        return
+    for p in picks:
+        click.echo(f"{p['arxiv_id']}  {p['title']}")
+    click.echo(f"{len(picks)} recommended")
+    rec.notify(picks)
+
+
 @main.command(name="export-draft")
 @click.argument("slug")
 @click.option(

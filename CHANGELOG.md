@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.33.0
+
+### Added
+- **추천 논문 화면.** 매주 월요일 08:30에 최근 2주 Papers with Code 목록 전체를 최근
+  작업 기록(Obsidian vault)·라이브러리와 비교해 최대 5편을 추천한다. 추천 이유, 적용
+  업무, 한계와 코드·가중치 링크를 함께 보인다. 맞는 논문이 없으면 추천하지 않는다.
+- 추천이 있을 때만 macOS 알림을 보낸다. 읽을 목록에는 버튼을 눌러야 추가되고,
+  추가·관심 없음 선택은 다음 추천에 반영된다.
+- `paper-review recommend`(지금 실행), `--schedule on|off`(자동 실행). 화면에서도 켜고
+  끌 수 있다. vault 위치는 `VAULT_PATH` 또는 `settings.json`의 `vault_dir`.
+
 ## 2.32.0
 
 ### Fixed

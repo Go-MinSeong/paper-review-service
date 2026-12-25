@@ -69,3 +69,16 @@ change future implementation or review decisions here.
   For web sources, summarize the author's actual claims, examples, and evidence;
   do not manufacture peer review, datasets, experimental results, or academic
   follow-up citations. Test prompt contracts per type, including paper regression.
+
+## 2026-12-25 — paper recommendations
+
+- Do not cut candidates by trending rank. In the trial the papers that fit the
+  work ranked 32nd to 392nd of about 450, and none were in the overall top 100.
+  Rank and stars are display signals; the selection reads the whole window.
+- Reasons quote private work notes. Keep them out of the repository, the
+  workbench, and the mobile push (public Blob), and keep titles only in
+  notifications. Do not send work notes to Papers with Code as a search query.
+- User decisions: weekly on Monday, at most five, notify only when there are
+  picks, add to the reading list only when the button is pressed.
+- Headless selection calls load no user settings (`--setting-sources ""`):
+  session hooks would otherwise record each run as a work session.

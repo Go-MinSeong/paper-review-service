@@ -73,6 +73,9 @@ override; do not silently send a technical post through the academic paper rubri
   replaces the slot; mobile edits use revisions; pull updates the local
   workbench. Blob objects are public, so the token protects API operations but
   does not make stored content private. Do not upload sensitive material.
+- Paper recommendations quote private work notes. They are stored in
+  `~/Library/Application Support/paper-review/recommend/`, served to this Mac
+  only, and never copied into a workbench or the mobile slot.
 - Do not put personal files or data in company infrastructure. Never commit
   credentials, local writing samples, or personal-only illustrations.
 
@@ -101,6 +104,7 @@ override; do not silently send a technical post through the academic paper rubri
 | `src/paper_review/server/app.py` | FastAPI routes and page rendering |
 | `src/paper_review/server/{ingest,save,analyze,chat}.py` | Source intake and review jobs |
 | `src/paper_review/server/templates/` + `static/` | Gallery, detail, and settings UI |
+| `src/paper_review/recommend.py` | Weekly recommendations: collect, select, store, schedule |
 | `src/paper_review/remote.py`, `remote/` | Optional mobile sync client and Vercel app |
 | `src/paper_review/publish/` | Workbench to publish-draft transform |
 | `skills/` | Ingest, review, and publish prompts |
