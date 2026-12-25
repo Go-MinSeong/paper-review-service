@@ -83,6 +83,19 @@ change future implementation or review decisions here.
 - Headless selection calls load no user settings (`--setting-sources ""`):
   session hooks would otherwise record each run as a work session.
 
+### Recommendation screen
+
+- Keep the dated list visible while reading. Switch to inline details based on
+  the space left after the sidebar. The sidebar changes at a viewport width
+  of 880 px, so check the layout on both sides of that breakpoint.
+- Check arrow-key selection, scroll and focus after refresh, and dismiss/undo
+  with a long list. At 390 px, quickly collapse one paper and open the next.
+  One parallel WebKit run missed the expanded state. The standalone run and
+  20 repetitions passed. Check both the selected row and the visible detail.
+- Use synthetic papers and intercept writes when testing saves, schedule
+  changes and reruns. Keep screenshots with real recommendation reasons in
+  ignored `dev/`.
+
 ## 2026-12-25 — personal card illustrations
 
 - A checkout can have more pictures than an installed app because packaging
