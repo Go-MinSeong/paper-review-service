@@ -1,15 +1,13 @@
 """Settings endpoints: skills (view/edit) and illustrations (list/add/delete).
 
-Both operate on the repo's source-of-truth directories:
-  - skills/<name>/SKILL.md      (symlinked into ~/.claude/skills)
-  - server/static/characters/   (card thumbnail pool)
-
-All paths are whitelisted to those directories — no traversal, no escapes.
+The card pool combines the shipped artwork with this Mac's personal images.
+Personal files live outside the signed app and the source checkout.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -38,7 +36,6 @@ def _skills_root() -> Path:
 
 SKILLS_DIR = _skills_root()
 CHARS_DIR = _SERVER_DIR / "static" / "characters"
-TRASH_DIR = CHARS_DIR / "_trash"
 GROUPS_FILE = _SERVER_DIR / "illustration_groups.json"
 # Optional, gitignored: personal additions (e.g. characters you drew or that
 # you may not redistribute). Merged over the shipped groups, so the repo can
@@ -100,21 +97,58 @@ def write_skill(name: str, content: str) -> None:
 def _safe_char_name(name: str) -> str:
     """A characters/ filename, no path parts, image extension only."""
     base = Path(name or "").name
-    if base != name or base.startswith("."):
+    if base != name or base.startswith(".") or any(c in base for c in '"\\?#%\0'):
         raise HTTPException(400, "bad filename")
     if Path(base).suffix.lower() not in _IMG_EXTS:
         raise HTTPException(400, "not an image")
     return base
 
 
-def list_illustrations() -> list[str]:
-    if not CHARS_DIR.is_dir():
-        return []
-    return sorted(
-        p.name
-        for p in CHARS_DIR.iterdir()
-        if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in _IMG_EXTS
+def _personal_dir() -> Path:
+    root = os.environ.get("PAPER_REVIEW_DATA_DIR")
+    base = (
+        Path(root).expanduser()
+        if root
+        else Path.home() / "Library" / "Application Support" / "paper-review"
     )
+    return base / "illustrations"
+
+
+def _find_image(name: str, folder: Path, personal: bool) -> Path | None:
+    # A checkout can contain a second copy of a private illustration.
+    local = folder / name
+    if local.is_file() and not local.is_symlink() and not folder.is_symlink():
+        return local if personal else None
+    if (folder / "_trash" / "bundled" / name).is_file():
+        return None
+    shipped = CHARS_DIR / name
+    if shipped.is_file() and not shipped.is_symlink():
+        return shipped
+    return None
+
+
+def list_illustrations(personal: bool = True) -> list[str]:
+    folder = _personal_dir()
+    names = set()
+    for directory in (CHARS_DIR, folder) if personal else (CHARS_DIR,):
+        if not directory.is_dir() or directory.is_symlink():
+            continue
+        for path in directory.iterdir():
+            try:
+                name = _safe_char_name(path.name)
+            except HTTPException:
+                continue
+            if _find_image(name, folder, personal):
+                names.add(name)
+    return sorted(names)
+
+
+def illustration_path(name: str, personal: bool = True) -> Path:
+    safe = _safe_char_name(name)
+    path = _find_image(safe, _personal_dir(), personal)
+    if path is None:
+        raise HTTPException(404, "not found")
+    return path
 
 
 def _base_name(filename: str) -> str:
@@ -123,7 +157,7 @@ def _base_name(filename: str) -> str:
     return re.sub(r"-\d+$", "", stem)
 
 
-def illustration_groups() -> dict:
+def illustration_groups(personal: bool = True) -> dict:
     """Groups + tag→group map. Group config lists character BASE NAMES; expand
     each to every existing file whose base name matches (base.jpg + base-N.jpg),
     so new variants join automatically. Returns
@@ -132,9 +166,11 @@ def illustration_groups() -> dict:
         data = json.loads(GROUPS_FILE.read_text(encoding="utf-8"))
     except Exception:
         return {"groups": {}, "tag_groups": {}}
-    if LOCAL_GROUPS_FILE.exists():
+    for config in (LOCAL_GROUPS_FILE, _personal_dir() / LOCAL_GROUPS_FILE.name):
+        if not personal or not config.is_file():
+            continue
         try:
-            local = json.loads(LOCAL_GROUPS_FILE.read_text(encoding="utf-8"))
+            local = json.loads(config.read_text(encoding="utf-8"))
             for group, names in (local.get("groups") or {}).items():
                 data.setdefault("groups", {}).setdefault(group, [])
                 for n in names:
@@ -144,7 +180,8 @@ def illustration_groups() -> dict:
         except Exception:
             pass  # a broken local file must not take the gallery down
     files_by_base: dict[str, list[str]] = {}
-    for f in list_illustrations():
+    available = list_illustrations() if personal else list_illustrations(False)
+    for f in available:
         files_by_base.setdefault(_base_name(f), []).append(f)
     groups: dict[str, list[str]] = {}
     for g, bases in (data.get("groups") or {}).items():
@@ -166,25 +203,40 @@ async def save_illustration(file: UploadFile, name: str = "") -> str:
     # Prefer a user-supplied base name (e.g. "corgi"); else the uploaded filename.
     raw = name.strip() or Path(file.filename or "img").stem
     stem = re.sub(r"[^A-Za-z0-9_-]+", "-", raw).strip("-") or "img"
-    CHARS_DIR.mkdir(parents=True, exist_ok=True)
-    dest = CHARS_DIR / f"{stem}{ext}"
+    folder = _personal_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    contents = await file.read()
     n = 2
-    while dest.exists():
-        dest = CHARS_DIR / f"{stem}-{n}{ext}"
+    dest = folder / f"{stem}{ext}"
+    while True:
+        if not (CHARS_DIR / dest.name).exists():
+            try:
+                with dest.open("xb") as out:
+                    out.write(contents)
+                return dest.name
+            except FileExistsError:
+                pass
+        dest = folder / f"{stem}-{n}{ext}"
         n += 1
-    dest.write_bytes(await file.read())
-    return dest.name
 
 
 def trash_illustration(name: str) -> None:
-    safe = _safe_char_name(name)
-    src = CHARS_DIR / safe
-    if not src.is_file():
-        raise HTTPException(404, "not found")
-    TRASH_DIR.mkdir(parents=True, exist_ok=True)
-    dest = TRASH_DIR / safe
+    src = illustration_path(name)
+    trash = _personal_dir() / "_trash"
+    # Hide a bundled image locally without modifying the signed app. This also
+    # handles old checkout images which have a personal copy under the same name.
+    original = CHARS_DIR / name
+    if original.is_file() and not original.is_symlink():
+        hidden = trash / "bundled" / name
+        hidden.parent.mkdir(parents=True, exist_ok=True)
+        if not hidden.exists():
+            shutil.copy2(original, hidden)
+    if src.parent == CHARS_DIR:
+        return
+    trash.mkdir(parents=True, exist_ok=True)
+    dest = trash / name
     n = 2
     while dest.exists():
-        dest = TRASH_DIR / f"{Path(safe).stem}-{n}{Path(safe).suffix}"
+        dest = trash / f"{src.stem}-{n}{src.suffix}"
         n += 1
     shutil.move(str(src), str(dest))

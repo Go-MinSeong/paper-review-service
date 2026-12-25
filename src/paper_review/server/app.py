@@ -101,6 +101,28 @@ async def _port80_loopback_only(request, call_next):
 _HERE = Path(__file__).parent
 _TEMPLATES_DIR = _HERE / "templates"
 _STATIC_DIR = _HERE / "static"
+
+
+def _on_this_mac(request: Request) -> bool:
+    client = request.client.host if request.client else ""
+    host = request.url.hostname or ""
+    return client in ("127.0.0.1", "::1", "testclient") and host in (
+        "127.0.0.1",
+        "::1",
+        "localhost",
+        "paper-review.local",
+        "testserver",
+    )
+
+
+# Register before the static mount so cards and Settings use the same pool.
+@app.api_route("/static/characters/{name:path}", methods=["GET", "HEAD"])
+def illustration_image(name: str, request: Request) -> FileResponse:
+    from .settings import illustration_path
+
+    return FileResponse(illustration_path(name, personal=_on_this_mac(request)))
+
+
 app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
 
@@ -325,14 +347,7 @@ def _this_mac_only(request: Request) -> None:
     """Reasons quote the user's work notes. `serve --host 0.0.0.0` opens the
     library to the LAN, and a DNS-rebinding page can reach any local port;
     neither may read these."""
-    client = request.client.host if request.client else ""
-    host = request.url.hostname or ""
-    if client not in ("127.0.0.1", "::1", "testclient") or host not in (
-        "127.0.0.1",
-        "localhost",
-        "paper-review.local",
-        "testserver",
-    ):
+    if not _on_this_mac(request):
         raise HTTPException(403, "local access only")
 
 
@@ -873,27 +888,27 @@ async def skill_put(name: str, request: Request):
 
 
 @app.get("/illustrations")
-def illustrations_list():
+def illustrations_list(request: Request):
     from .settings import list_illustrations
 
-    return list_illustrations()
+    return list_illustrations(personal=_on_this_mac(request))
 
 
 @app.get("/illustration-groups")
-def illustration_groups_route():
+def illustration_groups_route(request: Request):
     from .settings import illustration_groups
 
-    return illustration_groups()
+    return illustration_groups(personal=_on_this_mac(request))
 
 
-@app.post("/illustrations")
+@app.post("/illustrations", dependencies=_LOCAL)
 async def illustrations_add(file: UploadFile, name: str = Form("")):
     from .settings import save_illustration
 
     return {"name": await save_illustration(file, name)}
 
 
-@app.delete("/illustrations/{name}")
+@app.delete("/illustrations/{name}", dependencies=_LOCAL)
 def illustrations_delete(name: str):
     from .settings import trash_illustration
 
