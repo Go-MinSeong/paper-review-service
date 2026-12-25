@@ -82,3 +82,18 @@ change future implementation or review decisions here.
   picks, add to the reading list only when the button is pressed.
 - Headless selection calls load no user settings (`--setting-sources ""`):
   session hooks would otherwise record each run as a work session.
+
+## 2026-12-25 — personal card illustrations
+
+- A checkout can have more pictures than an installed app because packaging
+  deliberately excludes private artwork. Keep personal images and their
+  `illustration_groups.local.json` in the user's Application Support folder.
+  Preserve the packaging exclusions when diagnosing missing pictures.
+- Check the signed app after replacement. Compare the gallery, groups and
+  individual image responses with the files on disk. Check that requests
+  from other hosts see only the shipped set. Use a temporary
+  `PAPER_REVIEW_DATA_DIR` for upload and trash checks.
+- Count only the independent reviewer's approved variants. Inspect the full
+  image and the 305 × 132 center crop for readable faces, anatomy and light
+  sources. Compare file contents when counting distinct pictures because
+  different filenames can refer to identical artwork.

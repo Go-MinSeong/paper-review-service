@@ -189,7 +189,9 @@ Review output is Korean by default (technical terms stay in English) because tha
 <details>
 <summary><b>Card illustrations look repetitive.</b></summary>
 
-The repo ships 6 original character sets (21 images). A card avoids reusing a character until every one has been used, so a large library repeats. Add your own in **Settings → 일러스트** — and to group them, create `src/paper_review/server/illustration_groups.local.json` (gitignored, never packaged), which merges over the shipped groups.
+The app ships 6 original character sets (21 images). Cards use every available character before repeating one. Add personal images on your Mac in **Settings → 일러스트**. They stay in `~/Library/Application Support/paper-review/illustrations/` across app replacements. If you set `PAPER_REVIEW_DATA_DIR`, the app uses its `illustrations/` subfolder.
+
+To group personal pictures by tag, place `illustration_groups.local.json` beside them. The app merges it with the [built-in groups](src/paper_review/server/illustration_groups.json). Source checkouts also read the existing gitignored file under `src/paper_review/server/`.
 </details>
 
 <details>
