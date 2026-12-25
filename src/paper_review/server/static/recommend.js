@@ -3,6 +3,13 @@
   const box = document.getElementById('recommend');
   const nav = document.getElementById('nav-recommend');
   const content = document.querySelector('.content');
+  const heading = document.createElement('h2');
+  heading.className = 'rec-heading';
+  heading.id = 'rec-heading';
+  heading.textContent = '추천 논문';
+  document.getElementById('sidebar-toggle').after(heading);
+  box.setAttribute('aria-labelledby', heading.id);
+  box.removeAttribute('aria-live');
   let data = null;
   let loadError = '';
   let timer = null;
@@ -96,9 +103,9 @@
 
   function lastRun(run) {
     if (!run) return '최근 2주간 발표된 논문에서 최대 5편을 고릅니다.';
-    const at = run.at.slice(5, 16).replace('-', '. ').replace('T', '  ');
+    const at = run.at.slice(5, 16).replace('-', '월 ').replace('T', '일 ');
     if (run.error) return `${at} 실행 실패`;
-    return `${at} 업데이트 · 후보 ${run.candidates.toLocaleString()}편 중 ${run.picked}편 추천`;
+    return `${at} 업데이트 · 후보 ${run.candidates?.toLocaleString()}편 중 ${run.picked}편 추천`;
   }
 
   function render() {
@@ -194,5 +201,6 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !saving.size) load();
   });
+  render();
   load();
 })();
